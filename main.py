@@ -1,12 +1,11 @@
 import sys
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication
+from views.main_window import MainWindow
 
 
 def main():
     app = QApplication(sys.argv)
-    window = QMainWindow()
-    window.setWindowTitle("Recipe Manager")
-    window.setMinimumSize(900, 600)
+    window = MainWindow()
     window.show()
     sys.exit(app.exec())
 
