@@ -108,6 +108,7 @@ class RecipeFormView(QWidget):
 
     def set_edit_mode(self, recipe: dict):
         self._editing_slug = recipe.get("slug")
+        self._imported_slug = None
         self.form_title.setText("Edit Recipe")
         self.tabs.setTabEnabled(1, False)
 

@@ -58,6 +58,7 @@ class App:
         config = load_config()
         self.client = MealieClient(config["mealie_url"], config["mealie_api_token"])
         self.recipe_form.client = self.client
+        self.recipe_detail.set_api_token(config["mealie_api_token"])
         if not self.client.check_connection():
             msg = QMessageBox(self.window)
             msg.setIcon(QMessageBox.Icon.Warning)
@@ -141,7 +142,8 @@ class App:
 
     def _on_settings_changed(self):
         self._init_client()
-        self.window._switch_page(0)
+        if self.client and self.client.check_connection():
+            self.window._switch_page(0)
 
     def run(self):
         self.window.show()

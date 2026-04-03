@@ -13,13 +13,17 @@ class ImageLoader(QObject):
     finished = Signal(bytes)  # emits image data
     failed = Signal()
 
-    def __init__(self, url: str):
+    def __init__(self, url: str, api_token: str = None):
         super().__init__()
         self.url = url
+        self.api_token = api_token
 
     def run(self):
         try:
-            resp = requests.get(self.url, timeout=5)
+            headers = {}
+            if self.api_token:
+                headers["Authorization"] = f"Bearer {self.api_token}"
+            resp = requests.get(self.url, timeout=5, headers=headers)
             if resp.status_code == 200:
                 self.finished.emit(resp.content)
                 return
@@ -36,6 +40,7 @@ class RecipeDetailView(QWidget):
         super().__init__(parent)
         self._current_slug = None
         self._image_url = None
+        self._api_token = None
 
         # Scroll area for content
         scroll = QScrollArea()
@@ -147,6 +152,10 @@ class RecipeDetailView(QWidget):
         self.nutrition_label.hide()
         self.edit_btn.hide()
         self.delete_btn.hide()
+
+    def set_api_token(self, token: str):
+        """Set the API token for authenticated image requests."""
+        self._api_token = token
 
     def show_recipe(self, recipe: dict, image_url: str = None):
         """Display a full recipe."""
@@ -274,13 +283,14 @@ class RecipeDetailView(QWidget):
             self._image_thread.wait()
 
         self._image_thread = QThread()
-        loader = ImageLoader(url)
+        loader = ImageLoader(url, api_token=self._api_token)
         loader.moveToThread(self._image_thread)
         self._image_thread.started.connect(loader.run)
         loader.finished.connect(self._on_image_loaded)
         loader.failed.connect(lambda: self.image_label.hide())
         loader.finished.connect(self._image_thread.quit)
         loader.failed.connect(self._image_thread.quit)
+        self._image_thread.finished.connect(loader.deleteLater)
         # prevent garbage collection
         self._image_loader = loader
         self._image_thread.start()
