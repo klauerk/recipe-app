@@ -57,7 +57,7 @@ class MealieClient:
         while True:
             data = self.get_recipes_page(page=page, per_page=50)
             all_recipes.extend(data["items"])
-            if page >= data["totalPages"]:
+            if page >= data["total_pages"]:
                 break
             page += 1
         return all_recipes

@@ -27,13 +27,13 @@ class TestMealieClient(unittest.TestCase):
             page1 = MagicMock()
             page1.status_code = 200
             page1.json.return_value = {
-                "page": 1, "totalPages": 2,
+                "page": 1, "total_pages": 2,
                 "items": [{"slug": "recipe-1", "name": "Recipe 1"}],
             }
             page2 = MagicMock()
             page2.status_code = 200
             page2.json.return_value = {
-                "page": 2, "totalPages": 2,
+                "page": 2, "total_pages": 2,
                 "items": [{"slug": "recipe-2", "name": "Recipe 2"}],
             }
             MockSession.return_value.get.side_effect = [page1, page2]
