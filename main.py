@@ -7,6 +7,7 @@ from views.recipe_list import RecipeListView
 from views.recipe_detail import RecipeDetailView
 from views.recipe_form import RecipeFormView
 from views.settings_view import SettingsView
+from views.meal_plan_view import MealPlanView
 from api.mealie_client import MealieClient, MealieApiError, MealieAuthError
 from config import load_config, is_configured
 
@@ -22,6 +23,7 @@ class App:
         self.recipe_detail = RecipeDetailView()
         self.recipe_form = RecipeFormView(mealie_client=None)
         self.settings_view = SettingsView()
+        self.meal_plan_view = MealPlanView(mealie_client=None)
 
         # Right panel: stacked widget holding detail and form views
         self.right_stack = QStackedWidget()
@@ -36,6 +38,7 @@ class App:
 
         # Install pages
         self.window.set_page_widget(0, self.recipe_splitter)
+        self.window.set_page_widget(1, self.meal_plan_view)
         self.window.set_page_widget(3, self.settings_view)
 
         # Connect signals
@@ -47,6 +50,7 @@ class App:
         self.recipe_form.saved.connect(self._on_form_saved)
         self.recipe_form.cancelled.connect(self._on_form_cancelled)
         self.settings_view.connection_changed.connect(self._on_settings_changed)
+        self.window.stack.currentChanged.connect(self._on_page_changed)
 
         # Initialize connection
         if is_configured():
@@ -58,6 +62,7 @@ class App:
         config = load_config()
         self.client = MealieClient(config["mealie_url"], config["mealie_api_token"])
         self.recipe_form.client = self.client
+        self.meal_plan_view.client = self.client
         self.recipe_detail.set_api_token(config["mealie_api_token"])
         if not self.client.check_connection():
             msg = QMessageBox(self.window)
@@ -85,6 +90,7 @@ class App:
             self.recipe_list.set_tags(tags)
             categories = self.client.get_categories()
             self.recipe_list.set_categories(categories)
+            self.meal_plan_view.set_recipes(recipes)
         except MealieAuthError:
             QMessageBox.warning(self.window, "Auth Failed", "API token is invalid. Please update in Settings.")
             self.window._switch_page(3)
@@ -139,6 +145,11 @@ class App:
                 self._load_recipes()
             except MealieApiError as e:
                 QMessageBox.critical(self.window, "Delete Failed", str(e))
+
+    def _on_page_changed(self, index: int):
+        if index == 1:  # Meal Plan page
+            if self.client:
+                self.meal_plan_view.load_week()
 
     def _on_settings_changed(self):
         self._init_client()

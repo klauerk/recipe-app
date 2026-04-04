@@ -44,8 +44,7 @@ class MainWindow(QMainWindow):
         self.btn_shopping = SidebarButton("Shopping")
         self.btn_settings = SidebarButton("Settings")
 
-        # Meal Plan and Shopping are disabled until Phase 2/3
-        self.btn_mealplan.setEnabled(False)
+        # Shopping is disabled until Phase 3
         self.btn_shopping.setEnabled(False)
 
         sidebar_layout.addWidget(self.btn_recipes)
