@@ -140,3 +140,45 @@ class MealieClient:
     def get_image_url(self, recipe_id: str) -> str:
         """Build the image URL for a recipe."""
         return f"{self.base_url}/api/media/recipes/{recipe_id}/images/min-original.webp"
+
+    def get_mealplan(self, start_date: str, end_date: str) -> list[dict]:
+        """Fetch meal plan entries for a date range (YYYY-MM-DD)."""
+        resp = self.session.get(
+            f"{self.base_url}/api/households/mealplans",
+            params={"start_date": start_date, "end_date": end_date, "perPage": 200},
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to fetch meal plan: {resp.status_code}")
+        return resp.json()["items"]
+
+    def create_mealplan_entry(self, date: str, entry_type: str,
+                              recipe_id: str = None, title: str = "",
+                              text: str = "") -> dict:
+        """Create a meal plan entry. Returns the created entry."""
+        resp = self.session.post(
+            f"{self.base_url}/api/households/mealplans",
+            json={
+                "date": date,
+                "entryType": entry_type,
+                "title": title,
+                "text": text,
+                "recipeId": recipe_id,
+            },
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 201:
+            raise MealieApiError(f"Failed to create meal plan entry: {resp.status_code}")
+        return resp.json()
+
+    def delete_mealplan_entry(self, entry_id: int) -> None:
+        """Delete a meal plan entry by ID."""
+        resp = self.session.delete(
+            f"{self.base_url}/api/households/mealplans/{entry_id}",
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to delete meal plan entry: {resp.status_code}")

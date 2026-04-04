@@ -100,3 +100,47 @@ class TestMealieClient(unittest.TestCase):
             client = MealieClient("http://localhost:3000", "fake-token")
             slug = client.import_from_url("https://example.com/recipe")
             self.assertEqual(slug, "imported-recipe")
+
+    def test_get_mealplan_week(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "page": 1, "total_pages": 1,
+                "items": [
+                    {"id": 1, "date": "2026-04-06", "entryType": "dinner",
+                     "title": "", "text": "", "recipeId": "abc-123",
+                     "recipe": {"name": "Pasta", "slug": "pasta"}},
+                ],
+            }
+            MockSession.return_value.get.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            entries = client.get_mealplan("2026-04-06", "2026-04-12")
+            self.assertEqual(len(entries), 1)
+            self.assertEqual(entries[0]["entryType"], "dinner")
+            MockSession.return_value.get.assert_called_once()
+            call_kwargs = MockSession.return_value.get.call_args
+            self.assertIn("start_date", call_kwargs.kwargs.get("params", call_kwargs[1].get("params", {})))
+
+    def test_create_mealplan_entry(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 201
+            mock_resp.json.return_value = {
+                "id": 5, "date": "2026-04-07", "entryType": "dinner",
+                "recipeId": "abc-123", "recipe": {"name": "Pasta", "slug": "pasta"},
+            }
+            MockSession.return_value.post.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            entry = client.create_mealplan_entry("2026-04-07", "dinner", recipe_id="abc-123")
+            self.assertEqual(entry["id"], 5)
+            self.assertEqual(entry["entryType"], "dinner")
+
+    def test_delete_mealplan_entry(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            MockSession.return_value.delete.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            client.delete_mealplan_entry(5)
+            MockSession.return_value.delete.assert_called_once()
