@@ -28,6 +28,7 @@ class MealSlotWidget(QFrame):
         self._label = QLabel("")
         self._label.setWordWrap(True)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._label.setStyleSheet("color: #212121; background: transparent;")
         layout.addWidget(self._label)
 
         self._entry = None
