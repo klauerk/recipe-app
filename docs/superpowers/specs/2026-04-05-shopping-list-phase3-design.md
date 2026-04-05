@@ -28,6 +28,8 @@ This phase completes the original three-phase roadmap from `2026-04-01-recipe-de
 
 Follows the Phase 2 pattern: one main view + small dedicated dialogs + API methods added to the existing `MealieClient`. No separate model layer; grouping/sorting live as pure functions in the view module so they can be unit-tested without instantiating Qt widgets.
 
+The sidebar "Shopping" button already exists in `main_window.py` (currently disabled, pointing to a "Coming Soon" placeholder `QLabel`). Phase 3 enables the button and swaps the placeholder for the real `ShoppingListView`.
+
 ### File Map
 
 | File | Action | Responsibility |
