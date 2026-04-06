@@ -144,3 +144,146 @@ class TestMealieClient(unittest.TestCase):
             client = MealieClient("http://localhost:3000", "fake-token")
             client.delete_mealplan_entry(5)
             MockSession.return_value.delete.assert_called_once()
+
+    def test_get_shopping_lists(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "page": 1, "per_page": 50, "total": 2, "total_pages": 1,
+                "items": [
+                    {"id": "list-1", "name": "Weekly Groceries"},
+                    {"id": "list-2", "name": "Costco Run"},
+                ],
+            }
+            MockSession.return_value.get.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            lists = client.get_shopping_lists()
+            self.assertEqual(len(lists), 2)
+            self.assertEqual(lists[0]["name"], "Weekly Groceries")
+
+    def test_get_shopping_list_detail(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "id": "list-1", "name": "Weekly Groceries",
+                "listItems": [
+                    {"id": "item-1", "display": "2 lbs tomatoes", "checked": False, "labelId": None},
+                    {"id": "item-2", "display": "1 gal milk", "checked": True, "labelId": "lbl-dairy"},
+                ],
+            }
+            MockSession.return_value.get.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            data = client.get_shopping_list("list-1")
+            self.assertEqual(data["name"], "Weekly Groceries")
+            self.assertEqual(len(data["listItems"]), 2)
+
+    def test_create_shopping_list(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 201
+            mock_resp.json.return_value = {"id": "new-list", "name": "Party"}
+            MockSession.return_value.post.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            result = client.create_shopping_list("Party")
+            self.assertEqual(result["id"], "new-list")
+
+    def test_delete_shopping_list(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            MockSession.return_value.delete.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            client.delete_shopping_list("list-1")  # Should not raise
+
+    def test_add_list_item(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 201
+            mock_resp.json.return_value = {"id": "item-new", "note": "bread", "checked": False}
+            MockSession.return_value.post.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            result = client.add_list_item("list-1", "bread")
+            self.assertEqual(result["note"], "bread")
+
+    def test_update_list_item(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {"id": "item-1", "checked": True}
+            MockSession.return_value.put.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            result = client.update_list_item("item-1", {"id": "item-1", "checked": True})
+            self.assertEqual(result["checked"], True)
+
+    def test_delete_list_item(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            MockSession.return_value.delete.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            client.delete_list_item("item-1")  # Should not raise
+
+    def test_add_recipe_to_list(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {}
+            MockSession.return_value.post.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            client.add_recipe_to_list("list-1", "recipe-uuid")  # Should not raise
+            MockSession.return_value.post.assert_called_once()
+            call_url = MockSession.return_value.post.call_args[0][0]
+            self.assertIn("list-1/recipe/recipe-uuid", call_url)
+
+    def test_get_labels(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            mock_resp = MagicMock()
+            mock_resp.status_code = 200
+            mock_resp.json.return_value = {
+                "page": 1, "per_page": 500, "total": 2, "total_pages": 1,
+                "items": [
+                    {"id": "lbl-1", "name": "Produce"},
+                    {"id": "lbl-2", "name": "Dairy"},
+                ],
+            }
+            MockSession.return_value.get.return_value = mock_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            labels = client.get_labels()
+            self.assertEqual(len(labels), 2)
+            self.assertEqual(labels[0]["name"], "Produce")
+
+    def test_delete_checked_items(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            list_resp = MagicMock()
+            list_resp.status_code = 200
+            list_resp.json.return_value = {
+                "id": "list-1", "name": "Test",
+                "listItems": [
+                    {"id": "item-1", "checked": True},
+                    {"id": "item-2", "checked": False},
+                    {"id": "item-3", "checked": True},
+                ],
+            }
+            delete_resp = MagicMock()
+            delete_resp.status_code = 200
+            MockSession.return_value.get.return_value = list_resp
+            MockSession.return_value.delete.return_value = delete_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            count = client.delete_checked_items("list-1")
+            self.assertEqual(count, 2)
+            self.assertEqual(MockSession.return_value.delete.call_count, 2)
+
+    def test_rename_shopping_list(self):
+        with patch("api.mealie_client.requests.Session") as MockSession:
+            get_resp = MagicMock()
+            get_resp.status_code = 200
+            get_resp.json.return_value = {"id": "list-1", "name": "Old Name", "listItems": []}
+            put_resp = MagicMock()
+            put_resp.status_code = 200
+            MockSession.return_value.get.return_value = get_resp
+            MockSession.return_value.put.return_value = put_resp
+            client = MealieClient("http://localhost:3000", "fake-token")
+            client.rename_shopping_list("list-1", "New Name")
+            MockSession.return_value.put.assert_called_once()

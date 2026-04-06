@@ -182,3 +182,127 @@ class MealieClient:
         self._check_auth(resp)
         if resp.status_code != 200:
             raise MealieApiError(f"Failed to delete meal plan entry: {resp.status_code}")
+
+    # === Shopping Lists ===
+
+    def get_shopping_lists(self) -> list[dict]:
+        """Fetch all shopping lists."""
+        resp = self.session.get(
+            f"{self.base_url}/api/households/shopping/lists",
+            params={"perPage": 100},
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to fetch shopping lists: {resp.status_code}")
+        return resp.json()["items"]
+
+    def get_shopping_list(self, list_id: str) -> dict:
+        """Fetch a single shopping list with all items embedded in listItems."""
+        resp = self.session.get(
+            f"{self.base_url}/api/households/shopping/lists/{list_id}",
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to fetch shopping list: {resp.status_code}")
+        return resp.json()
+
+    def create_shopping_list(self, name: str) -> dict:
+        """Create a new shopping list. Returns the created list."""
+        resp = self.session.post(
+            f"{self.base_url}/api/households/shopping/lists",
+            json={"name": name},
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 201:
+            raise MealieApiError(f"Failed to create shopping list: {resp.status_code}")
+        return resp.json()
+
+    def rename_shopping_list(self, list_id: str, name: str) -> None:
+        """Rename a shopping list. Fetches current, updates name, PUTs full object."""
+        current = self.get_shopping_list(list_id)
+        current["name"] = name
+        resp = self.session.put(
+            f"{self.base_url}/api/households/shopping/lists/{list_id}",
+            json=current,
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to rename shopping list: {resp.status_code}")
+
+    def delete_shopping_list(self, list_id: str) -> None:
+        """Delete a shopping list."""
+        resp = self.session.delete(
+            f"{self.base_url}/api/households/shopping/lists/{list_id}",
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to delete shopping list: {resp.status_code}")
+
+    def add_list_item(self, list_id: str, note: str) -> dict:
+        """Add a free-text item to a shopping list. Returns the created item."""
+        resp = self.session.post(
+            f"{self.base_url}/api/households/shopping/items",
+            json={"shoppingListId": list_id, "note": note},
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 201:
+            raise MealieApiError(f"Failed to add list item: {resp.status_code}")
+        return resp.json()
+
+    def update_list_item(self, item_id: str, payload: dict) -> dict:
+        """Update a shopping list item (check/uncheck, edit). Returns updated item."""
+        resp = self.session.put(
+            f"{self.base_url}/api/households/shopping/items/{item_id}",
+            json=payload,
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to update list item: {resp.status_code}")
+        return resp.json()
+
+    def delete_list_item(self, item_id: str) -> None:
+        """Delete a shopping list item."""
+        resp = self.session.delete(
+            f"{self.base_url}/api/households/shopping/items/{item_id}",
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to delete list item: {resp.status_code}")
+
+    def add_recipe_to_list(self, list_id: str, recipe_id: str) -> None:
+        """Add a recipe's ingredients to a shopping list (Mealie explodes server-side)."""
+        resp = self.session.post(
+            f"{self.base_url}/api/households/shopping/lists/{list_id}/recipe/{recipe_id}",
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code not in (200, 201):
+            raise MealieApiError(f"Failed to add recipe to shopping list: {resp.status_code}")
+
+    def get_labels(self) -> list[dict]:
+        """Fetch all multi-purpose labels (used for shopping item grouping)."""
+        resp = self.session.get(
+            f"{self.base_url}/api/groups/labels",
+            params={"perPage": 500},
+            timeout=self.TIMEOUT,
+        )
+        self._check_auth(resp)
+        if resp.status_code != 200:
+            raise MealieApiError(f"Failed to fetch labels: {resp.status_code}")
+        return resp.json()["items"]
+
+    def delete_checked_items(self, list_id: str) -> int:
+        """Delete all checked items from a shopping list. Returns count deleted."""
+        data = self.get_shopping_list(list_id)
+        checked = [item for item in data["listItems"] if item.get("checked")]
+        for item in checked:
+            self.delete_list_item(item["id"])
+        return len(checked)
