@@ -1,6 +1,7 @@
 # main.py
 import sys
-from PySide6.QtWidgets import QApplication, QSplitter, QStackedWidget, QMessageBox, QWidget, QHBoxLayout
+from datetime import date, timedelta
+from PySide6.QtWidgets import QApplication, QSplitter, QStackedWidget, QMessageBox, QWidget, QHBoxLayout, QInputDialog
 from PySide6.QtCore import Qt
 from views.main_window import MainWindow
 from views.recipe_list import RecipeListView
@@ -8,6 +9,9 @@ from views.recipe_detail import RecipeDetailView
 from views.recipe_form import RecipeFormView
 from views.settings_view import SettingsView
 from views.meal_plan_view import MealPlanView
+from views.shopping_list_view import ShoppingListView
+from views.list_picker_dialog import ListPickerDialog
+from views.generate_choice_dialog import GenerateChoiceDialog
 from api.mealie_client import MealieClient, MealieApiError, MealieAuthError
 from config import load_config, is_configured
 
@@ -24,6 +28,7 @@ class App:
         self.recipe_form = RecipeFormView(mealie_client=None)
         self.settings_view = SettingsView()
         self.meal_plan_view = MealPlanView(mealie_client=None)
+        self.shopping_view = ShoppingListView(mealie_client=None)
 
         # Right panel: stacked widget holding detail and form views
         self.right_stack = QStackedWidget()
@@ -40,6 +45,7 @@ class App:
         self.window.set_page_widget(0, self.recipe_splitter)
         self.window.set_page_widget(1, self.meal_plan_view)
         self.window.set_page_widget(3, self.settings_view)
+        self.window.set_page_widget(2, self.shopping_view)
 
         # Connect signals
         self.recipe_list.recipe_selected.connect(self._on_recipe_selected)
@@ -47,6 +53,8 @@ class App:
         self.recipe_list.refresh_clicked.connect(self._load_recipes)
         self.recipe_detail.edit_clicked.connect(self._show_edit_form)
         self.recipe_detail.delete_clicked.connect(self._delete_recipe)
+        self.recipe_detail.shopping_clicked.connect(self._add_recipe_to_shopping_list)
+        self.meal_plan_view.generate_shopping_list.connect(self._generate_shopping_list)
         self.recipe_form.saved.connect(self._on_form_saved)
         self.recipe_form.cancelled.connect(self._on_form_cancelled)
         self.settings_view.connection_changed.connect(self._on_settings_changed)
@@ -63,6 +71,7 @@ class App:
         self.client = MealieClient(config["mealie_url"], config["mealie_api_token"])
         self.recipe_form.client = self.client
         self.meal_plan_view.client = self.client
+        self.shopping_view.client = self.client
         self.recipe_detail.set_api_token(config["mealie_api_token"])
         if not self.client.check_connection():
             msg = QMessageBox(self.window)
@@ -150,6 +159,126 @@ class App:
         if index == 1:  # Meal Plan page
             if self.client:
                 self.meal_plan_view.load_week()
+        elif index == 2:  # Shopping page
+            if self.client:
+                self.shopping_view.load_lists()
+
+    def _add_recipe_to_shopping_list(self, recipe_id: str, recipe_name: str):
+        """Handle 'Add to Shopping List' from recipe detail."""
+        if not self.client:
+            return
+        try:
+            lists = self.client.get_shopping_lists()
+        except MealieApiError as e:
+            QMessageBox.critical(self.window, "Error", str(e))
+            return
+
+        dialog = ListPickerDialog(lists, self.window)
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+
+        try:
+            if dialog.is_create_new():
+                name, ok = QInputDialog.getText(self.window, "New Shopping List", "List name:")
+                if not ok or not name.strip():
+                    return
+                new_list = self.client.create_shopping_list(name.strip())
+                target_id = new_list["id"]
+                target_name = name.strip()
+            else:
+                target_id = dialog.selected_list_id()
+                target_name = self.list_combo_name_for_id(lists, target_id)
+
+            self.client.add_recipe_to_list(target_id, recipe_id)
+            QMessageBox.information(
+                self.window, "Added",
+                f"Added \"{recipe_name}\" to \"{target_name}\"."
+            )
+        except MealieApiError as e:
+            QMessageBox.critical(self.window, "Error", str(e))
+
+    @staticmethod
+    def list_combo_name_for_id(lists: list[dict], list_id: str) -> str:
+        """Find a list name by ID."""
+        for sl in lists:
+            if sl["id"] == list_id:
+                return sl["name"]
+        return "Shopping List"
+
+    def _generate_shopping_list(self, recipe_ids: list[str]):
+        """Handle 'Generate Shopping List' from meal plan view."""
+        if not self.client:
+            return
+        try:
+            lists = self.client.get_shopping_lists()
+        except MealieApiError as e:
+            QMessageBox.critical(self.window, "Error", str(e))
+            return
+
+        picker = ListPickerDialog(lists, self.window)
+        if picker.exec() != picker.DialogCode.Accepted:
+            return
+
+        try:
+            if picker.is_create_new():
+                today = date.today()
+                week_start = today - timedelta(days=today.weekday())
+                default_name = f"Week of {week_start.strftime('%b %d')}"
+                name, ok = QInputDialog.getText(
+                    self.window, "New Shopping List", "List name:", text=default_name
+                )
+                if not ok or not name.strip():
+                    return
+                new_list = self.client.create_shopping_list(name.strip())
+                target_id = new_list["id"]
+            else:
+                target_id = picker.selected_list_id()
+
+                target_data = self.client.get_shopping_list(target_id)
+                item_count = len(target_data.get("listItems", []))
+
+                today = date.today()
+                week_start = today - timedelta(days=today.weekday())
+                default_name = f"Week of {week_start.strftime('%b %d')}"
+
+                choice = GenerateChoiceDialog(
+                    existing_item_count=item_count,
+                    default_new_name=default_name,
+                    parent=self.window,
+                )
+                if choice.exec() != choice.DialogCode.Accepted:
+                    return
+
+                action = choice.chosen_action()
+                if action == GenerateChoiceDialog.REPLACE:
+                    for item in target_data.get("listItems", []):
+                        self.client.delete_list_item(item["id"])
+                elif action == GenerateChoiceDialog.CREATE_NEW:
+                    new_name = choice.new_list_name()
+                    if not new_name:
+                        return
+                    new_list = self.client.create_shopping_list(new_name)
+                    target_id = new_list["id"]
+
+            errors = []
+            for rid in recipe_ids:
+                try:
+                    self.client.add_recipe_to_list(target_id, rid)
+                except MealieApiError as e:
+                    errors.append(str(e))
+
+            if errors:
+                QMessageBox.warning(
+                    self.window, "Partial Failure",
+                    f"Added recipes but {len(errors)} failed:\n" + "\n".join(errors[:5])
+                )
+
+            self.shopping_view.load_lists()
+            self.shopping_view.select_list(target_id)
+            self.window._switch_page(2)
+
+        except MealieApiError as e:
+            QMessageBox.critical(self.window, "Error", str(e))
 
     def _on_settings_changed(self):
         self._init_client()

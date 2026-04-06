@@ -35,10 +35,13 @@ class ImageLoader(QObject):
 class RecipeDetailView(QWidget):
     edit_clicked = Signal(str)    # emits slug
     delete_clicked = Signal(str)  # emits slug
+    shopping_clicked = Signal(str, str)  # emits (recipe_id, recipe_name)
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._current_slug = None
+        self._current_recipe_id = ""
+        self._current_name = ""
         self._image_url = None
         self._api_token = None
 
@@ -57,8 +60,10 @@ class RecipeDetailView(QWidget):
         self.edit_btn = QPushButton("Edit")
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setStyleSheet("color: red;")
+        self.shopping_btn = QPushButton("Add to Shopping List")
         btn_row.addWidget(self.edit_btn)
         btn_row.addWidget(self.delete_btn)
+        btn_row.addWidget(self.shopping_btn)
         btn_row.addStretch()
         self._layout.addLayout(btn_row)
 
@@ -131,6 +136,9 @@ class RecipeDetailView(QWidget):
         # Connect buttons
         self.edit_btn.clicked.connect(lambda: self.edit_clicked.emit(self._current_slug))
         self.delete_btn.clicked.connect(lambda: self.delete_clicked.emit(self._current_slug))
+        self.shopping_btn.clicked.connect(
+            lambda: self.shopping_clicked.emit(self._current_recipe_id, self._current_name)
+        )
 
         # Start with empty state
         self.clear()
@@ -152,6 +160,9 @@ class RecipeDetailView(QWidget):
         self.nutrition_label.hide()
         self.edit_btn.hide()
         self.delete_btn.hide()
+        self.shopping_btn.hide()
+        self._current_recipe_id = ""
+        self._current_name = ""
 
     def set_api_token(self, token: str):
         """Set the API token for authenticated image requests."""
@@ -160,6 +171,8 @@ class RecipeDetailView(QWidget):
     def show_recipe(self, recipe: dict, image_url: str = None):
         """Display a full recipe."""
         self._current_slug = recipe.get("slug", "")
+        self._current_recipe_id = recipe.get("id", "")
+        self._current_name = recipe.get("name", "")
         self._image_url = image_url
 
         # Title
@@ -274,6 +287,7 @@ class RecipeDetailView(QWidget):
         # Show action buttons
         self.edit_btn.show()
         self.delete_btn.show()
+        self.shopping_btn.show()
 
     def _load_image(self, url: str):
         """Fetch and display a recipe image asynchronously."""

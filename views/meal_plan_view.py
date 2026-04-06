@@ -57,6 +57,8 @@ class MealSlotWidget(QFrame):
 class MealPlanView(QWidget):
     """Weekly meal planning calendar."""
 
+    generate_shopping_list = Signal(list)
+
     def __init__(self, mealie_client=None, parent=None):
         super().__init__(parent)
         self.client = mealie_client
@@ -97,10 +99,12 @@ class MealPlanView(QWidget):
         self._grid_layout.setSpacing(4)
         layout.addWidget(self._grid_widget, 1)
 
-        # Random button
+        # Bottom buttons
         bottom_row = QHBoxLayout()
         self.random_btn = QPushButton("Random Recipe")
+        self.generate_shopping_btn = QPushButton("Generate Shopping List")
         bottom_row.addStretch()
+        bottom_row.addWidget(self.generate_shopping_btn)
         bottom_row.addWidget(self.random_btn)
         layout.addLayout(bottom_row)
 
@@ -109,6 +113,7 @@ class MealPlanView(QWidget):
         self.next_btn.clicked.connect(self._next_week)
         self.today_btn.clicked.connect(self._go_today)
         self.random_btn.clicked.connect(self._assign_random)
+        self.generate_shopping_btn.clicked.connect(self._on_generate_shopping)
 
         self._build_grid()
         self._update_header()
@@ -270,6 +275,18 @@ class MealPlanView(QWidget):
             self._slots[(row, col)].set_entry(None)
         except Exception as e:
             QMessageBox.warning(self, "Error", f"Failed to remove meal: {e}")
+
+    def _on_generate_shopping(self):
+        """Collect recipe IDs from the current week and emit signal."""
+        recipe_ids = []
+        for (row, col), slot in self._slots.items():
+            entry = slot.get_entry()
+            if entry and entry.get("recipeId"):
+                recipe_ids.append(entry["recipeId"])
+        if not recipe_ids:
+            QMessageBox.information(self, "No Recipes", "No recipes assigned this week.")
+            return
+        self.generate_shopping_list.emit(recipe_ids)
 
     def _assign_random(self):
         """Assign a random recipe to a random empty slot."""
