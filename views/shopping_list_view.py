@@ -74,7 +74,6 @@ class ShoppingListView(QWidget):
         self.list_menu = QMenu()
         self.action_rename = self.list_menu.addAction("Rename")
         self.action_delete = self.list_menu.addAction("Delete")
-        self.action_delete.setStyleSheet("color: red;")
         self.menu_btn.setMenu(self.list_menu)
         top_bar.addWidget(self.menu_btn)
 
@@ -100,6 +99,7 @@ class ShoppingListView(QWidget):
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
         self.scroll_content = QWidget()
+        self.scroll_content.setStyleSheet("background: transparent;")
         self.items_layout = QVBoxLayout(self.scroll_content)
         self.items_layout.setAlignment(Qt.AlignmentFlag.AlignTop)
         self.scroll.setWidget(self.scroll_content)
@@ -203,7 +203,7 @@ class ShoppingListView(QWidget):
         for category, group_items in groups.items():
             header = QLabel(category)
             header.setStyleSheet(
-                "font-weight: bold; color: #1565c0; background: #e3f2fd; "
+                "font-weight: bold; color: #90caf9; "
                 "padding: 4px 8px; border-radius: 4px; margin-top: 8px;"
             )
             self.items_layout.addWidget(header)
@@ -229,10 +229,10 @@ class ShoppingListView(QWidget):
 
         display_text = item.get("display") or item.get("note") or ""
         label = QLabel(display_text)
-        label.setStyleSheet("color: #212121; background: transparent;")
+        label.setStyleSheet("color: #e0e0e0; background: transparent;")
         if item.get("checked"):
             label.setStyleSheet(
-                "color: #999; text-decoration: line-through; background: transparent;"
+                "color: #777; text-decoration: line-through; background: transparent;"
             )
         row_layout.addWidget(label, 1)
 
